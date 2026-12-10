@@ -1,0 +1,12 @@
+{
+  "$schema": "https://nuvoxel.com/schemas/build.v1.json",
+  "schema": 1,
+  "name": "NuVoxel Scan",
+  "summary": "A filament and parts scanning station: NFC tags, a scale and a color sensor, with labels printed on the spot. It records what you scan in your NuVoxel workshop.",
+  "license": "Apache-2.0",
+  "status": "In development",
+  "tags": ["esp32-s3", "nfc", "scale", "filament", "inventory"],
+  "machines": [],
+  "models": [],
+  "youtube": { "channel": "https://www.youtube.com/@nuvoxel", "videos": [] }
+}

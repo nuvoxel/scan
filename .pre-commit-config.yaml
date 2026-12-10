@@ -1,0 +1,15 @@
+# Secret scanning before every commit. Install once per checkout:
+#   pipx install pre-commit   (or: brew install pre-commit)
+#   pre-commit install
+# CI runs the same checks (.github/workflows/security.yml), so a skipped hook is
+# still caught on the pull request.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: ["--baseline", ".secrets.baseline"]

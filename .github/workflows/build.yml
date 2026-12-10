@@ -1,0 +1,23 @@
+# Builds both firmwares on every push and pull request.
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [scan, nfc-coprocessor]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: PlatformIO
+        run: pip install --quiet platformio==6.1.19
+      - name: Build
+        run: pio run -d ${{ matrix.project }}

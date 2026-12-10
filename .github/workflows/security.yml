@@ -1,0 +1,39 @@
+# Secret scanning (gitleaks, detect-secrets) and known-vulnerability scanning (trivy)
+# on every push and pull request. Tools are downloaded from their release pages at a
+# pinned version and checked against a pinned sha256; no third-party actions.
+# Known false positives: .gitleaksignore (gitleaks) and .secrets.baseline (detect-secrets).
+name: security
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (whole history)
+        run: |
+          curl -sSfL -o gl.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gl.tgz" | sha256sum -c -  # pragma: allowlist secret
+          tar xzf gl.tgz gitleaks
+          ./gitleaks git --no-banner --redact --verbose .
+      - name: detect-secrets (against the baseline)
+        run: |  # pragma: allowlist secret
+          pip install --quiet detect-secrets==1.5.0
+          # Tracked files, not symlinks (pre-commit skips those too).
+          python3 -c "import os,subprocess as s; f=[x for x in s.check_output(['git','ls-files','-z']).decode().split('\0') if x and not os.path.islink(x)]; os.execvp('detect-secrets-hook',['detect-secrets-hook','--baseline','.secrets.baseline',*f])"
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: trivy (dependencies, HIGH and CRITICAL)
+        run: |
+          curl -sSfL -o trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tgz" | sha256sum -c -  # pragma: allowlist secret
+          tar xzf trivy.tgz trivy
+          ./trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --skip-dirs trivy.tgz .
