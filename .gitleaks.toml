@@ -1,0 +1,8 @@
+# gitleaks: the default rules, minus detect-secrets' own baseline (it holds hashes of
+# known false positives, which look like keys). Single findings: .gitleaksignore.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "detect-secrets baseline"
+paths = ['''^\.secrets\.baseline$''']

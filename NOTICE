@@ -1,0 +1,21 @@
+NuVoxel Scan
+Copyright 2025-2026 NuVoxel
+
+The Scan firmware (scan/) is licensed under the Apache License, Version 2.0
+(see LICENSE). The NFC coprocessor (nfc-coprocessor/) carries its own license:
+MIT for its firmware, LGPL-2.1-or-later for lib/PN5180 (see
+nfc-coprocessor/LICENSE).
+
+The Scan firmware includes or derives from:
+
+* Font Awesome Free 6.5.1 icons (scan/src/fa_icons_14.cpp), Copyright Fonticons,
+  Inc., SIL Open Font License 1.1.
+* nv_update (github.com/nuvoxel/nv-update), Apache License 2.0, as a library.
+
+It is built with Arduino-ESP32 and PlatformIO libraries (LVGL, ArduinoJson,
+SparkFun Qwiic Scale NAU7802, HX711, Adafruit AS7341, QRCode), each under its
+own license.
+
+Bambu Lab is a trademark of its owner. This project is not affiliated with or
+endorsed by Bambu Lab. The Scan reads the sector keys for a tag from the NuVoxel
+server; no key is part of this repository.

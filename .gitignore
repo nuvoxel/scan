@@ -1,0 +1,6 @@
+.pio/
+dist/
+*.pem
+!keys/official.pem
+.vscode/
+stage/
