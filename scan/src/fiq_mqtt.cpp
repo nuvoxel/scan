@@ -2,6 +2,7 @@
 #include <ArduinoJson.h>
 #include "scan_config.h"
 #include "tls_certs.h"
+#include "device_identity.h"
 
 NuvoxelMqtt nvMqtt;
 
@@ -190,6 +191,10 @@ void NuvoxelMqtt::begin(const char* brokerUrl, const char* deviceToken,
     config.uri = brokerUrl;
     config.cert_pem = NUVOXEL_ROOT_CA;
     config.username = deviceToken;
+    // A Scan with a hardware identity proves it with its device secret, as on the
+    // HTTP API (X-Device-Secret); the broker refuses the token alone once the
+    // server has stored that secret's hash.
+    if (deviceIdentity.isProvisioned()) config.password = deviceIdentity.getDeviceSecret();
     config.keepalive = 60;
     config.lwt_topic = lwTopic;
     config.lwt_msg = "{\"online\":false}";
