@@ -43,12 +43,13 @@
 #define CMD_ACK                 0x03
 #define CMD_KEYS                0x04    // keys written at REG_KEY_UID: read with them
 #define CMD_NO_KEYS             0x05    // no keys (offline, unpaired): read with the default key
+#define CMD_KEYS_MORE           0x06    // as CMD_KEYS, and there are others to ask for if these do not open the tag
 
 // --- Device Info (0xFE-0xFF) ---
 #define REG_FW_VERSION          0xFE
 #define REG_DEVICE_ID           0xFF
 
-#define NFC_PICO_FW_VERSION     0x02    // 0x02: keys come from the ESP32
+#define NFC_PICO_FW_VERSION     0x03    // 0x02: keys come from the ESP32; 0x03: more than one set of them
 #define NFC_PICO_DEVICE_ID      0x55
 
 // --- Tag Types (match ESP32 TagType enum) ---

@@ -31,7 +31,7 @@ The PN5180 (NXP product page: [PN5180](https://www.nxp.com/products/rfid-nfc/nfc
 | NTAG 213/215/216 | ISO 14443A | 7 bytes | 45/135/231 pages | Page-by-page read |
 | MIFARE Ultralight | ISO 14443A | 7 bytes | 16 pages | Same as NTAG path |
 | ICODE SLIX / SLIX2 | ISO 15693 | 8 bytes | Variable blocks | Privacy mode, passwords |
-| Bambu Lab spool tags | ISO 14443A | 4 bytes | 16 sectors | Sector keys sent by the host (see below) |
+| Bambu Lab, Creality and Snapmaker spool tags | ISO 14443A | 4 bytes | 16 sectors | Sector keys sent by the host (see below) |
 
 ### Roadmap
 
@@ -277,7 +277,7 @@ Or hold BOOTSEL, plug USB, drag `.pio/build/nfc_pico/firmware.uf2`.
 | 0x30 | DATA | R | Read data byte (auto-increments cursor) |
 | 0x40-43 | KEY_UID | W | UID the keys below are for (4 bytes) |
 | 0x44-A3 | KEYS | W | Key A for sectors 0-15, 6 bytes each |
-| 0xE0 | CMD | W | 0x01=rescan, 0x02=reset, 0x03=ack, 0x04=keys written, 0x05=no keys |
+| 0xE0 | CMD | W | 0x01=rescan, 0x02=reset, 0x03=ack, 0x04=keys written, 0x05=no keys, 0x06=keys written, more sets to try |
 | 0xFE | FW_VERSION | R | Firmware version |
 | 0xFF | DEVICE_ID | R | Always 0x55 |
 
@@ -308,6 +308,12 @@ The coprocessor holds no tag keys of its own. When it finds a MIFARE Classic tag
 
 Write CMD = 0x05 instead, or do nothing, and it reads with the default key
 (FFFFFFFFFFFF) only. Firmware version 0x02 and later.
+
+A UID does not say who made the tag, so the host may have several sets of keys.
+From firmware version 0x03 it can write CMD = 0x06 for every set but the last,
+which goes with 0x04. When a set opens sector 1 (or the default key does) the tag
+is read with it; when it does not, STATUS bit 4 is set again and the host sends
+the next one. STATUS bit 4 clears as soon as a set is accepted.
 
 #### Data Buffer Layout
 
