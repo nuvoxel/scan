@@ -12,20 +12,25 @@ static NfcI2CBridge picoBridge;
 
 // Sector keys from the server, by UID, so a spool put back on the reader is read
 // without another request.
-struct KeyCacheEntry { uint8_t uid[4]; uint8_t keyA[PICO_KEY_BYTES]; bool used; };
+struct KeyCacheEntry { uint8_t uid[4]; uint8_t keyA[ApiClient::MAX_KEY_SETS][PICO_KEY_BYTES]; uint8_t sets; };
 static KeyCacheEntry keyCache[8];
 static uint8_t keyCacheNext = 0;
 
-static bool keysFor(const uint8_t uid[4], uint8_t keyA[PICO_KEY_BYTES]) {
+static const KeyCacheEntry *keysFor(const uint8_t uid[4]) {
     for (auto &e : keyCache) {
-        if (e.used && memcmp(e.uid, uid, 4) == 0) { memcpy(keyA, e.keyA, PICO_KEY_BYTES); return true; }
+        if (e.sets && memcmp(e.uid, uid, 4) == 0) return &e;
     }
-    if (apiClient.fetchTagKeys(uid, keyA) != API_OK) return false;
     KeyCacheEntry &e = keyCache[keyCacheNext];
+    if (apiClient.fetchTagKeys(uid, e.keyA, e.sets) != API_OK) { e.sets = 0; return nullptr; }
     keyCacheNext = (keyCacheNext + 1) % 8;
-    memcpy(e.uid, uid, 4); memcpy(e.keyA, keyA, PICO_KEY_BYTES); e.used = true;
-    return true;
+    memcpy(e.uid, uid, 4);
+    return &e;
 }
+
+// The coprocessor asks again when a set does not open the tag: which set is next,
+// and for which tag.
+static uint8_t keySetUid[4];
+static uint8_t keySetNext = 0;
 
 // Presence check interval
 #define PRESENCE_CHECK_MS 500
@@ -108,10 +113,15 @@ void NfcScanner::poll() {
             uint8_t keyUid[4];
             if (picoBridge.needsKeys(keyUid)) {
                 // A MIFARE Classic tag: the coprocessor waits for its sector keys.
-                uint8_t keyA[PICO_KEY_BYTES];
-                if (keysFor(keyUid, keyA)) {
-                    picoBridge.sendKeys(keyUid, keyA);
-                    Serial.println("Scan: sector keys sent to the NFC coprocessor");
+                const KeyCacheEntry *keys = keysFor(keyUid);
+                if (keys) {
+                    if (memcmp(keySetUid, keyUid, 4) != 0 || keySetNext >= keys->sets) keySetNext = 0;
+                    memcpy(keySetUid, keyUid, 4);
+                    bool more = picoBridge.takesKeySets() && keySetNext + 1 < keys->sets;
+                    picoBridge.sendKeys(keyUid, keys->keyA[keySetNext], more);
+                    Serial.printf("Scan: sector keys sent to the NFC coprocessor (set %d of %d)\n", keySetNext + 1, keys->sets);
+                    // After the last one sent, the next request is for a new read.
+                    keySetNext = more ? keySetNext + 1 : 0;
                 } else {
                     picoBridge.sendNoKeys();
                     Serial.println("Scan: no sector keys (offline or not paired), default key only");
@@ -119,6 +129,7 @@ void NfcScanner::poll() {
                 break;
             }
             if (picoBridge.checkDataReady()) {
+                keySetNext = 0;
                 TagData newData;
                 if (picoBridge.readTagData(newData)) {
                     bool is_new = !_tag.present ||

@@ -68,6 +68,7 @@ bool NfcI2CBridge::begin(TwoWire &wire, int int_pin) {
     }
 
     uint8_t fw_ver = readReg(PICO_REG_FW_VERSION);
+    _fwVersion = fw_ver == 0xFF ? 0 : fw_ver;   // 0xFF: the bus was busy
     uint8_t status = readReg(PICO_REG_STATUS);
     Serial.printf("  NFC Pico: fw=v%d, status=0x%02X (reader %s)\n",
         fw_ver, status, (status & PICO_STATUS_READER_OK) ? "OK" : "ERROR");
@@ -217,7 +218,7 @@ bool NfcI2CBridge::needsKeys(uint8_t uid[4]) {
     return true;
 }
 
-void NfcI2CBridge::sendKeys(const uint8_t uid[4], const uint8_t keyA[PICO_KEY_BYTES]) {
+void NfcI2CBridge::sendKeys(const uint8_t uid[4], const uint8_t keyA[PICO_KEY_BYTES], bool more) {
     if (!_connected) return;
     uint8_t buf[4 + PICO_KEY_BYTES];
     memcpy(buf, uid, 4);
@@ -227,7 +228,7 @@ void NfcI2CBridge::sendKeys(const uint8_t uid[4], const uint8_t keyA[PICO_KEY_BY
         uint8_t n = min((int)sizeof(buf) - off, 25);
         writeRegs(PICO_REG_KEY_UID + off, buf + off, n);
     }
-    writeReg(PICO_REG_CMD, PICO_CMD_KEYS);
+    writeReg(PICO_REG_CMD, more ? PICO_CMD_KEYS_MORE : PICO_CMD_KEYS);
     memset(buf, 0, sizeof(buf));
 }
 
