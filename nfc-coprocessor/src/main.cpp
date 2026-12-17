@@ -115,15 +115,17 @@ static uint8_t regs[256];
 
 // ==================== Sector keys (from the ESP32) ====================
 
-// Sector keys for UID-derived tags (Bambu Lab) come from the ESP32, which gets
+// Sector keys for UID-derived tags (Bambu Lab, Creality, Snapmaker) come from the ESP32, which gets
 // them from the NuVoxel server for this tag's UID (POST /api/v1/tags/keys). No
 // master key is in this firmware. Layout written over I2C: REG_KEY_UID (4 bytes,
 // the UID the keys are for), then REG_KEYS (16 sectors x 6 bytes of Key A).
+// A UID does not say who made the tag, so there can be several sets: with
+// CMD_KEYS_MORE a set that does not open sector 1 is answered by asking again.
 static uint8_t key_buf[KEY_BUF_LEN];
 static bool    keys_ok = false;           // key_buf holds keys for the tag being read
-static bool    need_keys_flag = false;    // waiting for the ESP32 to send keys
+static volatile bool need_keys_flag = false;  // waiting for the ESP32 to send keys
 static unsigned long keys_wait_ms = 0;
-static volatile uint8_t keys_cmd = 0;     // CMD_KEYS or CMD_NO_KEYS, from the I2C handler
+static volatile uint8_t keys_cmd = 0;     // CMD_KEYS, CMD_KEYS_MORE or CMD_NO_KEYS, from the I2C handler
 
 #define KEY_WAIT_MS 4000                  // then read with the default key only
 
@@ -167,8 +169,19 @@ static bool reselectTag() {
     return (reader14443.activateTypeA(resp, 1) >= 4);
 }
 
+static const uint8_t defaultKey[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
+
+// Whether the keys in key_buf, or the default key, open sector 1: the one every
+// maker writes. Leaves the tag selected for the next try when they do not.
+static bool keysOpenTag(const PicoTagData &t) {
+    if (reader14443.mifareAuthenticate(4, 0x60, &key_buf[4 + 6], t.uid, t.uid_len)) return true;
+    if (!reselectTag()) return false;
+    if (reader14443.mifareAuthenticate(4, 0x60, defaultKey, t.uid, t.uid_len)) return true;
+    reselectTag();
+    return false;
+}
+
 static void readMifareSectors(PicoTagData &t) {
-    const uint8_t defaultKey[6] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
 
     for (int pass = 0; pass <= 2; pass++) {
         bool anyFailed = false;
@@ -273,9 +286,13 @@ static void read15693Blocks(PicoTagData &t) {
 
     for (uint8_t b = 0; b < numBlocks && b < NTAG_MAX_PAGES; b++) {
         uint8_t blockData[32];
-        if (reader15693.readSingleBlock(t.uid, b, blockData, blockSize) == ISO15693_EC_OK) {
-            memcpy(t.page_data[b], blockData, min((int)blockSize, 4));
-            t.pages_read = b + 1;
+        // OpenPrintTag's data is one packed run: a block left out spoils what follows.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (reader15693.readSingleBlock(t.uid, b, blockData, blockSize) == ISO15693_EC_OK) {
+                memcpy(t.page_data[b], blockData, min((int)blockSize, 4));
+                t.pages_read = b + 1;
+                break;
+            }
         }
     }
     t.valid = (t.pages_read > 0);
@@ -316,7 +333,12 @@ void i2cReceiveHandler(int numBytes) {
                 data_ptr = (data_ptr & 0xFF00) | val;
                 break;
             case REG_CMD:
-                if (val == CMD_KEYS || val == CMD_NO_KEYS) keys_cmd = val;
+                if (val == CMD_KEYS || val == CMD_KEYS_MORE || val == CMD_NO_KEYS) {
+                    keys_cmd = val;
+                    // Answered: the ESP32 must not see the old request and send the next set.
+                    need_keys_flag = false;
+                    regs[REG_STATUS] &= ~STATUS_NEED_KEYS;
+                }
                 else cmd_pending = val;
                 break;
             default:
@@ -356,9 +378,9 @@ static void updateRegs() {
     if (data_ready_flag)   status |= STATUS_DATA_READY;
     if (reader_ok)         status |= STATUS_READER_OK;
     if (state == STATE_READING) status |= STATUS_READING;
-    if (need_keys_flag)    status |= STATUS_NEED_KEYS;
 
     noInterrupts();
+    if (need_keys_flag)    status |= STATUS_NEED_KEYS;
 
     regs[REG_STATUS]       = status;
     regs[REG_TAG_TYPE]     = tag.tag_type;
@@ -646,9 +668,19 @@ static void nfcPoll() {
     }
 
     case STATE_WAIT_KEYS:
-        if (keys_cmd == CMD_KEYS) {
+        if (keys_cmd == CMD_KEYS || keys_cmd == CMD_KEYS_MORE) {
             keys_ok = memcmp(key_buf, tag.uid, 4) == 0;
             Serial.printf("[NFC] Keys %s\n", keys_ok ? "received" : "were for another tag");
+            if (keys_cmd == CMD_KEYS_MORE && keys_ok && !keysOpenTag(tag)) {
+                Serial.println("[NFC] They do not open it: asking for the next set");
+                keys_ok = false;
+                keys_cmd = 0;
+                keys_wait_ms = millis();
+                need_keys_flag = true;
+                updateRegs();
+                digitalWrite(PIN_INT, LOW);
+                break;
+            }
         } else if (keys_cmd == CMD_NO_KEYS) {
             Serial.println("[NFC] No keys: default key only");
         } else if (now - keys_wait_ms < KEY_WAIT_MS) {
