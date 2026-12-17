@@ -42,6 +42,7 @@
 #define PICO_CMD_ACK            0x03
 #define PICO_CMD_KEYS           0x04
 #define PICO_CMD_NO_KEYS        0x05
+#define PICO_CMD_KEYS_MORE      0x06    // these keys, with other sets to follow (coprocessor 0x03 and later)
 
 class NfcI2CBridge {
 public:
@@ -62,7 +63,10 @@ public:
 
     // A MIFARE Classic tag is waiting for its sector keys: fills uid (4 bytes).
     bool needsKeys(uint8_t uid[4]);
-    void sendKeys(const uint8_t uid[4], const uint8_t keyA[PICO_KEY_BYTES]);
+    // more: there is another set to send if this one does not open the tag.
+    void sendKeys(const uint8_t uid[4], const uint8_t keyA[PICO_KEY_BYTES], bool more);
+    // Whether the coprocessor can ask for a second set of keys.
+    bool takesKeySets() { return _fwVersion >= 0x03; }
     void sendNoKeys();
 
     // Force a rescan
@@ -80,6 +84,7 @@ public:
 private:
     TwoWire *_wire = nullptr;
     int _intPin = -1;
+    uint8_t _fwVersion = 0;
     bool _connected = false;
     volatile bool _intFired = false;
 

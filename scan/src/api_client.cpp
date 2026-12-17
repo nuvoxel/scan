@@ -185,7 +185,22 @@ ApiStatus ApiClient::postScan(const ScanResult& scan, const TagData* tagData,
     return API_OK;
 }
 
-ApiStatus ApiClient::fetchTagKeys(const uint8_t uid[4], uint8_t keyA[96]) {
+// "keyA" as the server sends it: 16 strings of 12 hex digits.
+static bool parseKeySet(JsonArray a, uint8_t keyA[96]) {
+    if (a.size() != 16) return false;
+    for (int s = 0; s < 16; s++) {
+        const char* h = a[s] | "";
+        if (strlen(h) != 12) return false;
+        for (int i = 0; i < 6; i++) {
+            char b[3] = { h[i * 2], h[i * 2 + 1], 0 };
+            keyA[s * 6 + i] = (uint8_t)strtoul(b, nullptr, 16);
+        }
+    }
+    return true;
+}
+
+ApiStatus ApiClient::fetchTagKeys(const uint8_t uid[4], uint8_t keyA[MAX_KEY_SETS][96], uint8_t& sets) {
+    sets = 0;
     if (!isWiFiConnected()) return API_NO_WIFI;
     if (_apiUrl[0] == '\0' || !isPaired()) return API_AUTH_FAILED;
 
@@ -211,17 +226,12 @@ ApiStatus ApiClient::fetchTagKeys(const uint8_t uid[4], uint8_t keyA[96]) {
     DeserializationError err = deserializeJson(doc, http.getString());
     http.end();
     if (err) return API_PARSE_ERROR;
-    JsonArray a = doc["keyA"].as<JsonArray>();
-    if (a.size() != 16) return API_PARSE_ERROR;
-    for (int s = 0; s < 16; s++) {
-        const char* h = a[s] | "";
-        if (strlen(h) != 12) return API_PARSE_ERROR;
-        for (int i = 0; i < 6; i++) {
-            char b[3] = { h[i * 2], h[i * 2 + 1], 0 };
-            keyA[s * 6 + i] = (uint8_t)strtoul(b, nullptr, 16);
-        }
+    for (JsonObject set : doc["sets"].as<JsonArray>()) {
+        if (sets < MAX_KEY_SETS && parseKeySet(set["keyA"].as<JsonArray>(), keyA[sets])) sets++;
     }
-    return API_OK;
+    // A server from before there were sets answers with one.
+    if (sets == 0 && parseKeySet(doc["keyA"].as<JsonArray>(), keyA[0])) sets = 1;
+    return sets ? API_OK : API_PARSE_ERROR;
 }
 
 ApiStatus ApiClient::pollResult(const char* scanId, ScanResponse& response) {

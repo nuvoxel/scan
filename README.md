@@ -35,11 +35,11 @@ QR code: scan it, or enter the code at
 
 ## Tag keys
 
-Some spool tags, such as Bambu Lab's, are MIFARE Classic tags whose sector keys
-are derived from the tag's UID. No key is in this repository or in any firmware
+Some spool tags (Bambu Lab's, Creality's, Snapmaker's) are MIFARE Classic tags
+whose sector keys are derived from the tag's UID. No key is in this repository or in any firmware
 image. When the coprocessor finds such a tag it asks the Scan, the Scan asks the
 NuVoxel server for that one tag's keys (`POST /api/v1/tags/keys`, paired Scans
-only) and passes them back. Offline or unpaired, the Scan reads what the default
+only) and passes them back, one maker's set at a time until one opens the tag. Offline or unpaired, the Scan reads what the default
 key opens. The protocol is in
 [nfc-coprocessor/README.md](nfc-coprocessor/README.md#sector-keys-for-mifare-classic-tags).
 

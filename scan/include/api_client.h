@@ -166,8 +166,10 @@ public:
     void unpair();
     bool verifyPairing();  // Check token is still valid on server
 
-    // Sector Key A (16 x 6 bytes) for one MIFARE Classic tag, from the server.
-    ApiStatus fetchTagKeys(const uint8_t uid[4], uint8_t keyA[96]);
+    // Sector Key A (16 x 6 bytes) for one MIFARE Classic tag, from the server: one
+    // set per maker it could be from, in the order to try them.
+    static constexpr int MAX_KEY_SETS = 4;
+    ApiStatus fetchTagKeys(const uint8_t uid[4], uint8_t keyA[MAX_KEY_SETS][96], uint8_t& sets);
 
     // Config (stored in NVS)
     void setApiUrl(const char* url);
