@@ -15,6 +15,16 @@ This repository holds two firmwares:
 The Scan firmware is Apache-2.0. The coprocessor is MIT, with its PN5180 library
 under LGPL-2.1-or-later (see [NOTICE](NOTICE)).
 
+## Hardware
+
+The Scan runs on the two off-the-shelf boards above and does not use a NuVoxel board.
+
+NuVoxel's own controller board, the
+[PoE backbox](https://github.com/nuvoxel/poe-backbox), is for the 4.3" ESP32-P4 display
+and runs the [NuVoxel Panel](https://github.com/nuvoxel/panel). This firmware does not run
+on it. The [board](https://shop.nuvoxel.com/products/nuvoxel-poe-panel-board) and the
+[display](https://shop.nuvoxel.com/products/waveshare-esp32-p4-wifi6-touch-lcd-4-3) are in the NuVoxel shop.
+
 ## Building
 
 Both are [PlatformIO](https://platformio.org) projects:
