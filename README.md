@@ -1,5 +1,10 @@
 # NuVoxel Scan
 
+> [!IMPORTANT]
+> **New work is in [nuvoxel/panel](https://github.com/nuvoxel/panel)**, one firmware for the Panel, the Shelf
+> and what comes after the Scan: see its [docs/SCAN.md](https://github.com/nuvoxel/panel/blob/main/docs/SCAN.md).
+> This repository is archived. A Scan you already have keeps working: its firmware and releases stay here.
+
 A scanning station for a workshop's filament and parts. Put a spool or a part on
 it and it reads the NFC tag, weighs it, measures its color, and records it in your
 NuVoxel workshop at [nuvoxel.com](https://nuvoxel.com). It can print a label on
